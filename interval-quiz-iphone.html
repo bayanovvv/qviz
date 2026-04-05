@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#3b241b" />
+  <title>Сколько тонов в интервале</title>
+  <style>
+    :root {
+      --bg1: #4a2c1f;
+      --bg2: #2e1b14;
+      --panel: #f2d989;
+      --panel-border: #b57a30;
+      --btn: #6a4936;
+      --btn-border: #4c3123;
+      --ok: #2ea44f;
+      --bad: #d73a49;
+      --text-light: #f8e9de;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; font-family: Arial, Helvetica, sans-serif; background: var(--bg2); }
+    body {
+      color: white;
+      background:
+        radial-gradient(circle at center, rgba(255,255,255,.06), transparent 38%),
+        linear-gradient(rgba(30,17,12,.45), rgba(30,17,12,.6)),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+      overflow-x: hidden;
+    }
+
+    .game {
+      min-height: 100vh;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .topbar, .bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .icon-btn, .tool-btn {
+      border: 2px solid rgba(0,0,0,.25);
+      background: rgba(0,0,0,.2);
+      color: white;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .icon-btn {
+      min-width: 48px;
+      height: 48px;
+      font-size: 28px;
+      cursor: pointer;
+    }
+
+    .score {
+      font-weight: 900;
+      font-size: clamp(28px, 3vw, 44px);
+      text-shadow: 0 2px 0 #000;
+    }
+
+    .question {
+      text-align: center;
+      margin: 10px auto 16px;
+      padding: 0 8px;
+      font-size: clamp(34px, 7vw, 78px);
+      line-height: 1.02;
+      font-weight: 900;
+      color: var(--text-light);
+      text-shadow: 0 4px 0 #000, 0 0 10px rgba(0,0,0,.35);
+    }
+
+    .grid {
+      width: min(100%, 980px);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      flex: 1;
+      align-content: center;
+    }
+
+    .card {
+      position: relative;
+      min-height: 170px;
+      border: 3px solid var(--panel-border);
+      border-radius: 22px;
+      background:
+        radial-gradient(circle at center, rgba(255,255,255,.14), transparent 45%),
+        linear-gradient(180deg, #f6e29c, var(--panel));
+      color: #000;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform .14s ease, opacity .14s ease, box-shadow .14s ease;
+      clip-path: polygon(2% 2%, 98% 1%, 99% 98%, 3% 99%, 1% 70%, 0 30%);
+    }
+
+    .card:hover { transform: translateY(-2px) scale(1.01); }
+    .card:active { transform: scale(.99); }
+    .card[disabled] { cursor: default; }
+    .card.hidden { opacity: 0; pointer-events: none; }
+    .card.correct { box-shadow: 0 0 0 5px rgba(46,164,79,.35), var(--shadow); border-color: #1c7f39; }
+    .card.wrong { box-shadow: 0 0 0 5px rgba(215,58,73,.25), var(--shadow); border-color: #9f2832; }
+
+    .letter {
+      position: absolute;
+      left: 50%; top: 10px; transform: translateX(-50%);
+      font-size: clamp(28px, 3vw, 42px);
+      font-weight: 900;
+    }
+
+    .value {
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(54px, 7vw, 88px);
+      font-weight: 900;
+      padding: 28px 12px 16px;
+      text-align: center;
+    }
+
+    .mark {
+      position: absolute;
+      right: 12px; bottom: 8px;
+      font-size: clamp(34px, 4vw, 54px);
+      font-weight: 900;
+    }
+    .mark.ok { color: var(--ok); }
+    .mark.bad { color: var(--bad); }
+
+    .tools {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .tool-btn {
+      padding: 10px 18px;
+      background: linear-gradient(180deg, #7a5641, var(--btn));
+      border-color: var(--btn-border);
+      font-size: clamp(20px, 2.6vw, 34px);
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .tool-btn:disabled { opacity: .45; cursor: default; }
+
+    .progress {
+      text-align: center;
+      font-size: clamp(28px, 3vw, 42px);
+      font-weight: 900;
+      margin: 10px 0 8px;
+      text-shadow: 0 2px 0 #000;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,.56);
+      padding: 20px;
+    }
+    .overlay.show { display: flex; }
+
+    .modal {
+      width: min(100%, 480px);
+      background: #fff1c7;
+      color: #000;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 42px; }
+    .modal p { margin: 10px 0 0; font-size: 28px; font-weight: 700; }
+    .modal button {
+      margin-top: 22px;
+      border: none;
+      background: #111827;
+      color: white;
+      border-radius: 16px;
+      padding: 14px 22px;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    @media (max-width: 700px) {
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+      .card { min-height: 150px; }
+      .value { min-height: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <div class="topbar">
+      <button class="icon-btn" id="restartTop" title="Начать заново">↺</button>
+      <div class="score">✓ <span id="score">0</span></div>
+    </div>
+
+    <div class="question" id="question">Чистая октава</div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="tools">
+      <button class="tool-btn" id="doubleBtn">Баллы x2</button>
+      <button class="tool-btn" id="fiftyBtn">50:50</button>
+      <button class="tool-btn" id="hintBtn">Подсказка</button>
+    </div>
+
+    <div class="progress" id="progress">1 из 12</div>
+
+    <div class="bottombar">
+      <button class="icon-btn" id="restartBottom" title="Начать заново">☰</button>
+      <div>
+        <button class="icon-btn" id="soundBtn" title="Звук">🔊</button>
+        <button class="icon-btn" id="closeBtn" title="Подсказка">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2>Игра завершена</h2>
+      <p>Счёт: <span id="finalScore">0</span></p>
+      <button id="playAgain">Играть снова</button>
+    </div>
+  </div>
+
+  <script>
+    const QUESTIONS = [
+      { interval: 'Чистая октава', answer: '6' },
+      { interval: 'Малая септима', answer: '5' },
+      { interval: 'Большая секста', answer: '4,5' },
+      { interval: 'Чистая квинта', answer: '3,5' },
+      { interval: 'Чистая кварта', answer: '2,5' },
+      { interval: 'Большая септима', answer: '5,5' },
+      { interval: 'Малая секста', answer: '4' },
+      { interval: 'Большая терция', answer: '2' },
+      { interval: 'Малая терция', answer: '1,5' },
+      { interval: 'Большая секунда', answer: '1' },
+      { interval: 'Малая секунда', answer: '0,5' },
+      { interval: 'Чистая прима', answer: '0' }
+    ];
+
+    const ALL_OPTIONS = ['0', '0,5', '1', '1,5', '2', '2,5', '3', '3,5', '4', '4,5', '5', '5,5', '6'];
+    const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+    const state = {
+      index: 0,
+      score: 0,
+      selected: null,
+      locked: false,
+      options: [],
+      hidden: [],
+      fiftyUsed: false,
+      hintUsed: false,
+      doubleUsed: false,
+      doubleActive: false,
+      soundOn: true,
+      timeoutId: null
+    };
+
+    const els = {
+      question: document.getElementById('question'),
+      grid: document.getElementById('grid'),
+      score: document.getElementById('score'),
+      progress: document.getElementById('progress'),
+      finalScore: document.getElementById('finalScore'),
+      overlay: document.getElementById('overlay'),
+      doubleBtn: document.getElementById('doubleBtn'),
+      fiftyBtn: document.getElementById('fiftyBtn'),
+      hintBtn: document.getElementById('hintBtn'),
+      restartTop: document.getElementById('restartTop'),
+      restartBottom: document.getElementById('restartBottom'),
+      playAgain: document.getElementById('playAgain'),
+      soundBtn: document.getElementById('soundBtn'),
+      closeBtn: document.getElementById('closeBtn')
+    };
+
+    function shuffle(arr) {
+      return [...arr].sort(() => Math.random() - 0.5);
+    }
+
+    function buildOptions(correct) {
+      const wrong = shuffle(ALL_OPTIONS.filter(v => v !== correct)).slice(0, 5);
+      return shuffle([correct, ...wrong]);
+    }
+
+    function currentQuestion() {
+      return QUESTIONS[state.index];
+    }
+
+    function beep(freq, duration) {
+      if (!state.soundOn || !(window.AudioContext || window.webkitAudioContext)) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.03;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, duration);
+    }
+
+    function render() {
+      const q = currentQuestion();
+      els.question.textContent = q.interval;
+      els.score.textContent = state.score;
+      els.progress.textContent = `${state.index + 1} из ${QUESTIONS.length}`;
+
+      els.doubleBtn.disabled = state.doubleUsed || state.locked;
+      els.fiftyBtn.disabled = state.fiftyUsed || state.locked;
+      els.hintBtn.disabled = state.hintUsed || state.locked;
+      els.soundBtn.textContent = state.soundOn ? '🔊' : '🔇';
+
+      els.grid.innerHTML = '';
+
+      state.options.forEach((value, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'card';
+        if (state.hidden.includes(value)) btn.classList.add('hidden');
+
+        const qAnswer = q.answer;
+        const selected = state.selected;
+
+        if (selected !== null) {
+          if (value === qAnswer) btn.classList.add('correct');
+          else if (value === selected) btn.classList.add('wrong');
+        }
+
+        btn.disabled = state.locked || state.hidden.includes(value);
+        btn.innerHTML = `
+          <div class="letter">${LETTERS[i]}</div>
+          <div class="value">${value}</div>
+          ${selected !== null && value === qAnswer ? '<div class="mark ok">✓</div>' : ''}
+          ${selected !== null && value === selected && value !== qAnswer ? '<div class="mark bad">✕</div>' : ''}
+        `;
+        btn.addEventListener('click', () => chooseAnswer(value));
+        els.grid.appendChild(btn);
+      });
+    }
+
+    function chooseAnswer(value) {
+      if (state.locked || state.hidden.includes(value)) return;
+      state.selected = value;
+      state.locked = true;
+      const correct = currentQuestion().answer;
+      if (value === correct) {
+        state.score += state.doubleActive ? 200 : 100;
+        beep(740, 160);
+      } else {
+        beep(220, 220);
+      }
+      render();
+      state.timeoutId = setTimeout(nextQuestion, 1200);
+    }
+
+    function nextQuestion() {
+      clearTimeout(state.timeoutId);
+      if (state.index >= QUESTIONS.length - 1) {
+        finishGame();
+        return;
+      }
+      state.index += 1;
+      state.selected = null;
+      state.locked = false;
+      state.hidden = [];
+      state.doubleActive = false;
+      state.options = buildOptions(currentQuestion().answer);
+      render();
+    }
+
+    function useFifty() {
+      if (state.fiftyUsed || state.locked) return;
+      const correct = currentQuestion().answer;
+      const wrongVisible = state.options.filter(v => v !== correct);
+      state.hidden = shuffle(wrongVisible).slice(0, 4);
+      state.fiftyUsed = true;
+      render();
+    }
+
+    function useHint() {
+      if (state.hintUsed || state.locked) return;
+      state.hintUsed = true;
+      state.selected = currentQuestion().answer;
+      state.locked = true;
+      state.score += 50;
+      beep(640, 180);
+      render();
+      state.timeoutId = setTimeout(nextQuestion, 1200);
+    }
+
+    function useDouble() {
+      if (state.doubleUsed || state.locked) return;
+      state.doubleUsed = true;
+      state.doubleActive = true;
+      render();
+    }
+
+    function finishGame() {
+      els.finalScore.textContent = state.score;
+      els.overlay.classList.add('show');
+    }
+
+    function restart() {
+      clearTimeout(state.timeoutId);
+      state.index = 0;
+      state.score = 0;
+      state.selected = null;
+      state.locked = false;
+      state.hidden = [];
+      state.fiftyUsed = false;
+      state.hintUsed = false;
+      state.doubleUsed = false;
+      state.doubleActive = false;
+      state.options = buildOptions(QUESTIONS[0].answer);
+      els.overlay.classList.remove('show');
+      render();
+    }
+
+    els.doubleBtn.addEventListener('click', useDouble);
+    els.fiftyBtn.addEventListener('click', useFifty);
+    els.hintBtn.addEventListener('click', useHint);
+    els.restartTop.addEventListener('click', restart);
+    els.restartBottom.addEventListener('click', restart);
+    els.playAgain.addEventListener('click', restart);
+    els.soundBtn.addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      render();
+    });
+    els.closeBtn.addEventListener('click', () => {
+      alert('Для iPhone: откройте страницу в Safari, нажмите «Поделиться» → «На экран Домой».');
+    });
+
+    state.options = buildOptions(QUESTIONS[0].answer);
+    render();
+  </script>
+</body>
+</html>
